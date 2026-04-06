@@ -1,0 +1,16 @@
+Analysis & Synthesis Status : Successful - Mon Apr 06 19:26:33 2026
+Quartus Prime Version : 20.1.0 Build 711 06/05/2020 SJ Lite Edition
+Revision Name : de10-lite_clock
+Top-level Entity Name : top_module
+Family : MAX 10
+Total logic elements : 1,543
+    Total combinational functions : 1,539
+    Dedicated logic registers : 151
+Total registers : 151
+Total pins : 76
+Total virtual pins : 0
+Total memory bits : 0
+Embedded Multiplier 9-bit elements : 0
+Total PLLs : 0
+UFM blocks : 0
+ADC blocks : 0

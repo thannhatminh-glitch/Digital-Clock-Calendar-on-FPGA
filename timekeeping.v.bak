@@ -1,0 +1,144 @@
+// ============================================================
+// timekeeping.v
+// Quan ly thoi gian: gio, phut, giay, ngay, thang, nam
+// Ho tro nam nhuan (leap year)
+// ============================================================
+module timekeeping (
+    input  wire        clk_1hz,
+    input  wire        rst_n,
+    // Giao dien set time
+    input  wire        set_mode,      // 1 = dang chinh gio
+    input  wire [2:0]  set_field,     // field dang chinh (0-5)
+    input  wire        inc_pulse,     // xung tang gia tri
+    input  wire        dec_pulse,     // xung giam gia tri
+    // Outputs thoi gian
+    output reg  [5:0]  sec,
+    output reg  [5:0]  min,
+    output reg  [4:0]  hour,
+    output reg  [4:0]  day,
+    output reg  [3:0]  month,
+    output reg  [11:0] year,
+    output reg  [2:0]  dow          // 0=CN, 1=T2,..., 6=T7
+);
+
+    // Gia tri mac dinh: 00:00:00 ngay 01/01/2025 (Thu 4)
+    parameter INIT_SEC   = 6'd0;
+    parameter INIT_MIN   = 6'd0;
+    parameter INIT_HOUR  = 5'd0;
+    parameter INIT_DAY   = 5'd1;
+    parameter INIT_MONTH = 4'd1;
+    parameter INIT_YEAR  = 12'd2025;
+    parameter INIT_DOW   = 3'd3;     // 2025-01-01 la Thu Tu (index 3)
+
+    // Set field index
+    localparam FIELD_SEC   = 3'd0;
+    localparam FIELD_MIN   = 3'd1;
+    localparam FIELD_HOUR  = 3'd2;
+    localparam FIELD_DAY   = 3'd3;
+    localparam FIELD_MONTH = 3'd4;
+    localparam FIELD_YEAR  = 3'd5;
+
+    // Ham tinh so ngay trong thang
+    function [4:0] days_in_month;
+        input [3:0]  m;
+        input [11:0] y;
+        reg is_leap;
+        begin
+            is_leap = ((y % 4 == 0) && (y % 100 != 0)) || (y % 400 == 0);
+            case (m)
+                4'd1, 4'd3, 4'd5, 4'd7, 4'd8, 4'd10, 4'd12: days_in_month = 5'd31;
+                4'd4, 4'd6, 4'd9, 4'd11:                      days_in_month = 5'd30;
+                4'd2: days_in_month = is_leap ? 5'd29 : 5'd28;
+                default: days_in_month = 5'd30;
+            endcase
+        end
+    endfunction
+
+    // Bien noi bo
+    reg [4:0] max_day;
+    reg       tick;  // 1 xung 1s truoc do
+
+    always @(*) max_day = days_in_month(month, year);
+
+    // Dem thoi gian va cho phep chinh
+    always @(posedge clk_1hz or negedge rst_n) begin
+        if (!rst_n) begin
+            sec   <= INIT_SEC;
+            min   <= INIT_MIN;
+            hour  <= INIT_HOUR;
+            day   <= INIT_DAY;
+            month <= INIT_MONTH;
+            year  <= INIT_YEAR;
+            dow   <= INIT_DOW;
+        end else begin
+            if (set_mode) begin
+                // ---- Che do chinh thoi gian ----
+                case (set_field)
+                    FIELD_SEC: begin
+                        if (inc_pulse) sec <= (sec == 6'd59) ? 6'd0 : sec + 1;
+                        if (dec_pulse) sec <= (sec == 6'd0)  ? 6'd59 : sec - 1;
+                    end
+                    FIELD_MIN: begin
+                        if (inc_pulse) min <= (min == 6'd59) ? 6'd0 : min + 1;
+                        if (dec_pulse) min <= (min == 6'd0)  ? 6'd59 : min - 1;
+                    end
+                    FIELD_HOUR: begin
+                        if (inc_pulse) hour <= (hour == 5'd23) ? 5'd0 : hour + 1;
+                        if (dec_pulse) hour <= (hour == 5'd0)  ? 5'd23 : hour - 1;
+                    end
+                    FIELD_DAY: begin
+                        if (inc_pulse) day <= (day >= max_day) ? 5'd1 : day + 1;
+                        if (dec_pulse) day <= (day == 5'd1)    ? max_day : day - 1;
+                    end
+                    FIELD_MONTH: begin
+                        if (inc_pulse) begin
+                            month <= (month == 4'd12) ? 4'd1 : month + 1;
+                            if (day > days_in_month((month == 4'd12) ? 4'd1 : month + 1, year))
+                                day <= 5'd1;
+                        end
+                        if (dec_pulse) begin
+                            month <= (month == 4'd1) ? 4'd12 : month - 1;
+                            if (day > days_in_month((month == 4'd1) ? 4'd12 : month - 1, year))
+                                day <= 5'd1;
+                        end
+                    end
+                    FIELD_YEAR: begin
+                        if (inc_pulse) year <= (year == 12'd4095) ? 12'd2000 : year + 1;
+                        if (dec_pulse) year <= (year == 12'd2000) ? 12'd4095 : year - 1;
+                    end
+                    default: ;
+                endcase
+            end else begin
+                // ---- Che do chay binh thuong ----
+                if (sec == 6'd59) begin
+                    sec <= 0;
+                    if (min == 6'd59) begin
+                        min <= 0;
+                        if (hour == 5'd23) begin
+                            hour <= 0;
+                            // Sang ngay moi
+                            dow <= (dow == 3'd6) ? 3'd0 : dow + 1;
+                            if (day >= max_day) begin
+                                day <= 5'd1;
+                                if (month == 4'd12) begin
+                                    month <= 4'd1;
+                                    year  <= year + 1;
+                                end else begin
+                                    month <= month + 1;
+                                end
+                            end else begin
+                                day <= day + 1;
+                            end
+                        end else begin
+                            hour <= hour + 1;
+                        end
+                    end else begin
+                        min <= min + 1;
+                    end
+                end else begin
+                    sec <= sec + 1;
+                end
+            end
+        end
+    end
+endmodule

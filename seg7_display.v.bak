@@ -1,0 +1,44 @@
+// ============================================================
+// seg7_display.v
+// Hien thi HH:MM:SS tren 6 so 7-segment (HEX5..HEX0)
+// DE10-Lite: active LOW segments
+// HEX5=H_tens, HEX4=H_ones, HEX3=M_tens, HEX2=M_ones,
+// HEX1=S_tens, HEX0=S_ones
+// ============================================================
+module seg7_display (
+    input  wire [5:0]  sec,
+    input  wire [5:0]  min,
+    input  wire [4:0]  hour,
+    output wire [6:0]  hex0,   // S_ones
+    output wire [6:0]  hex1,   // S_tens
+    output wire [6:0]  hex2,   // M_ones
+    output wire [6:0]  hex3,   // M_tens
+    output wire [6:0]  hex4,   // H_ones
+    output wire [6:0]  hex5    // H_tens
+);
+    // Chuyen 4-bit -> 7 doan (active low)
+    // Segments: gfedcba (bit 6..0)
+    function [6:0] bcd_to_seg;
+        input [3:0] bcd;
+        case (bcd)
+            4'd0: bcd_to_seg = 7'b1000000;  // 0
+            4'd1: bcd_to_seg = 7'b1111001;  // 1
+            4'd2: bcd_to_seg = 7'b0100100;  // 2
+            4'd3: bcd_to_seg = 7'b0110000;  // 3
+            4'd4: bcd_to_seg = 7'b0011001;  // 4
+            4'd5: bcd_to_seg = 7'b0010010;  // 5
+            4'd6: bcd_to_seg = 7'b0000010;  // 6
+            4'd7: bcd_to_seg = 7'b1111000;  // 7
+            4'd8: bcd_to_seg = 7'b0000000;  // 8
+            4'd9: bcd_to_seg = 7'b0010000;  // 9
+            default: bcd_to_seg = 7'b1111111; // tat
+        endcase
+    endfunction
+
+    assign hex0 = bcd_to_seg(sec  % 10);
+    assign hex1 = bcd_to_seg(sec  / 10);
+    assign hex2 = bcd_to_seg(min  % 10);
+    assign hex3 = bcd_to_seg(min  / 10);
+    assign hex4 = bcd_to_seg(hour % 10);
+    assign hex5 = bcd_to_seg(hour / 10);
+endmodule

@@ -1,0 +1,91 @@
+// ============================================================
+// set_time_ctrl.v
+// Xu ly nut nhan & switch de chinh gio, xuat xung inc/dec
+// KEY0 = tang,  KEY1 = giam  (active-low, can debounce)
+// SW[9] = bat/tat che do set; SW[2:0] = chon field
+// ============================================================
+module set_time_ctrl (
+    input  wire        clk,        // 50 MHz
+    input  wire        rst_n,
+    // Inputs tu board
+    input  wire        key0_n,     // KEY[0] - tang (active low)
+    input  wire        key1_n,     // KEY[1] - giam (active low)
+    input  wire [9:0]  sw,         // SW[9]=set_mode, SW[2:0]=field
+    // Outputs
+    output wire        set_mode,
+    output wire [2:0]  set_field,
+    output reg         inc_pulse,
+    output reg         dec_pulse
+);
+    assign set_mode  = sw[9];
+    assign set_field = sw[2:0];
+
+    // Debounce ~20ms @ 50MHz = 1_000_000 ck
+    parameter DEBOUNCE_CNT = 1_000_000;
+
+    // ---- Debounce KEY0 ----
+    reg [19:0] db0_cnt;
+    reg        db0_stable, db0_prev;
+    reg        key0_clean;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            db0_cnt    <= 0;
+            db0_stable <= 1;
+            key0_clean <= 1;
+        end else begin
+            if (key0_n != db0_stable) begin
+                db0_cnt <= db0_cnt + 1;
+                if (db0_cnt >= DEBOUNCE_CNT - 1) begin
+                    db0_stable <= key0_n;
+                    db0_cnt    <= 0;
+                end
+            end else begin
+                db0_cnt <= 0;
+            end
+            key0_clean <= db0_stable;
+        end
+    end
+
+    // ---- Debounce KEY1 ----
+    reg [19:0] db1_cnt;
+    reg        db1_stable;
+    reg        key1_clean;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            db1_cnt    <= 0;
+            db1_stable <= 1;
+            key1_clean <= 1;
+        end else begin
+            if (key1_n != db1_stable) begin
+                db1_cnt <= db1_cnt + 1;
+                if (db1_cnt >= DEBOUNCE_CNT - 1) begin
+                    db1_stable <= key1_n;
+                    db1_cnt    <= 0;
+                end
+            end else begin
+                db1_cnt <= 0;
+            end
+            key1_clean <= db1_stable;
+        end
+    end
+
+    // ---- Edge detect (falling edge = nhan nut) ----
+    reg key0_prev, key1_prev;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            key0_prev <= 1;
+            key1_prev <= 1;
+            inc_pulse <= 0;
+            dec_pulse <= 0;
+        end else begin
+            key0_prev <= key0_clean;
+            key1_prev <= key1_clean;
+            // Falling edge: truoc=1, sau=0
+            inc_pulse <= (key0_prev && !key0_clean && set_mode);
+            dec_pulse <= (key1_prev && !key1_clean && set_mode);
+        end
+    end
+endmodule
